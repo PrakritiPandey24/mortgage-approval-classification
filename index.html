@@ -1,0 +1,754 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Classification of Mortgage Approval Outcomes | 2024 HMDA Analysis</title>
+  <meta name="description" content="Exploratory Data Analysis, Feature Engineering, Target Leakage Audit, and Imbalance-Aware ML Classification on 52,558 2024 HMDA Massachusetts Home-Purchase Mortgage Applications." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="assets/css/styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js" defer></script>
+  <script src="assets/js/main.js" defer></script>
+</head>
+<body>
+  <!-- Navigation -->
+  <nav class="navbar">
+    <div class="container nav-inner">
+      <a href="#top" class="nav-brand">
+        <span class="brand-dot"></span>
+        <span>HMDA Mortgage Classification</span>
+      </a>
+      <ul class="nav-links">
+        <li><a href="#overview">Data &amp; Cleaning</a></li>
+        <li><a href="#eda">EDA &amp; DTI Cliff</a></li>
+        <li><a href="#engineering">Feature Engineering</a></li>
+        <li><a href="#modeling">Models</a></li>
+        <li><a href="#subgroup">Subgroup Audit</a></li>
+        <li><a href="#code">Pipeline Code</a></li>
+        <li><a href="#team">Team</a></li>
+      </ul>
+      <a href="#resume" class="nav-cta">Resume Highlights</a>
+    </div>
+  </nav>
+
+  <!-- Hero -->
+  <header id="top" class="hero">
+    <div class="container hero-content">
+      <div class="hero-eyebrow">IT 462 Exploratory Data Analysis · 2024 FFIEC HMDA · Massachusetts</div>
+      <h1>Classification of Mortgage Approval Outcomes</h1>
+      <p class="hero-subtitle">
+        End-to-end regulatory data cleaning, HMDA missingness taxonomy, variance-stabilizing feature engineering,
+        target-leakage auditing of post-decision borrowing-cost fields, and imbalance-aware classification across
+        <strong>52,558</strong> Massachusetts home-purchase applications.
+      </p>
+
+      <div class="hero-author-bar">
+        <span class="author-pill">
+          <span class="author-badge">Project Portfolio</span>
+          Prakriti Pandey (B.Tech ICT, Dhirubhai Ambani University)
+        </span>
+        <span class="hero-meta-sep">·</span>
+        <span class="hero-meta-text">Group B14 · Mentored by Dr. Gopinath Panda · Dec 2026</span>
+      </div>
+
+      <div class="hero-actions">
+        <a href="#modeling" class="btn btn-primary">Explore Model Results</a>
+        <a href="#engineering" class="btn btn-outline">Feature Selection &amp; VIF</a>
+        <a href="#code" class="btn btn-outline">View Reconstructed Python Pipeline</a>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-value">52,558</div>
+          <div class="kpi-label">Analytical Cohort (MA, Age 25–54)</div>
+          <div class="kpi-sub">From 65,238 initial HMDA records</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-value">10.53 : 1</div>
+          <div class="kpi-label">Institutional Class Imbalance</div>
+          <div class="kpi-sub">91.33% Approved vs. 8.67% Denied</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-value">23 &rarr; 54</div>
+          <div class="kpi-label">Logical Groups to Encoded Matrix</div>
+          <div class="kpi-sub">14 numerical/DTI + 40 OHE indicators</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-value">93.64%</div>
+          <div class="kpi-label">XGBoost Accuracy (0.5287 PR-AUC)</div>
+          <div class="kpi-sub">Default RF ROC-AUC: 0.8170</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-value">13.61%</div>
+          <div class="kpi-label">Approval Rate Above 60% DTI</div>
+          <div class="kpi-sub">Down from 94.2%–95.6% below 50% DTI</div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Section 1: Data Collection, Cleaning & HMDA Taxonomy -->
+  <section id="overview">
+    <div class="container">
+      <div class="section-header">
+        <div class="section-kicker">01 · Data Pipeline &amp; Regulatory Hygiene</div>
+        <h2 class="section-title">HMDA Extraction, Domain Screening &amp; Missingness Taxonomy</h2>
+        <p class="section-desc">
+          Using 2024 FFIEC Home Mortgage Disclosure Act (HMDA) Loan/Application Register filings for Massachusetts
+          home-purchase loans (<code>loan_purpose = 1</code>, applicants aged 25–54), we built an auditable cleaning
+          pipeline that separates statutory reporting exemptions from true missingness.
+        </p>
+      </div>
+
+      <div class="funnel-steps">
+        <div class="funnel-step">
+          <div class="funnel-num">65,238</div>
+          <div class="funnel-title">1. Initial Extraction</div>
+          <div class="funnel-detail">2024 MA Home Purchase, 99 raw HMDA fields, working-age cohorts (25–54).</div>
+        </div>
+        <div class="funnel-step">
+          <div class="funnel-num">65,213</div>
+          <div class="funnel-title">2. Deduplication</div>
+          <div class="funnel-detail">Removed 25 exact duplicate copies while preserving audit trail.</div>
+        </div>
+        <div class="funnel-step">
+          <div class="funnel-num">65,194</div>
+          <div class="funnel-title">3. Domain Screening</div>
+          <div class="funnel-detail">Excluded 19 records: 13 negative income, 5 CLTV &gt; 200%, 1 term = 940 mo.</div>
+        </div>
+        <div class="funnel-step">
+          <div class="funnel-num">65,192</div>
+          <div class="funnel-title">4. Quality Review (FIG)</div>
+          <div class="funnel-detail">Excluded $250M income (Q606) &amp; $13.975M withdrawn multifamily (Q627).</div>
+        </div>
+        <div class="funnel-step final">
+          <div class="funnel-num">52,558</div>
+          <div class="funnel-title">5. Approval Cohort</div>
+          <div class="funnel-detail">Codes 1 &amp; 2 Approved (48,000) vs. Code 3 Denied (4,558); Codes 4–8 excluded.</div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h3>Unobserved Predictor Decomposition (N = 52,558)</h3>
+          <p class="card-subtitle">
+            Demographic, loan amount, and tract context fields are 100% observed. Missingness concentrates in underwriting variables due to EGRRCPA §104(a) partial exemptions and HMDA NA codes.
+          </p>
+          <div class="chart-container">
+            <canvas id="missingnessChart"></canvas>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Why Statistical Outlier Rules Alone Failed</h3>
+          <p class="card-subtitle">
+            Blind statistical cutoffs distort legitimate mortgage variation; domain-informed thresholds preserved valid high-value properties and non-30-year terms.
+          </p>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Method</th>
+                  <th>Flagged</th>
+                  <th>Analytical Decision</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>IQR Screening</strong></td>
+                  <td>Loan term IQR = 0</td>
+                  <td><span class="badge badge-red">Rejected</span> Q1 = Q3 = 360 mo falsely flagged valid 180, 240, and 480-mo loans.</td>
+                </tr>
+                <tr>
+                  <td><strong>Z-Score (|z| &gt; 3)</strong></td>
+                  <td>4,290 (6.58%)</td>
+                  <td><span class="badge badge-amber">Review Only</span> Preserved valid luxury properties &amp; non-360-mo terms.</td>
+                </tr>
+                <tr>
+                  <td><strong>Domain Rules</strong></td>
+                  <td>19 (0.0291%)</td>
+                  <td><span class="badge badge-green">Applied</span> Negative income (&lt;0), CLTV &gt; 200%, and loan term &gt; 600 mo.</td>
+                </tr>
+                <tr>
+                  <td><strong>Dual-Track Imputation</strong></td>
+                  <td>0 residual nulls</td>
+                  <td><span class="badge badge-green">Verified</span> Medians ($151k income, $605k property, 80% CLTV, 360 mo) + status flags.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="callout">
+            <strong>Leakage-Free Split Rule:</strong> Full-cohort medians were used only for descriptive EDA. For predictive modeling, all imputers, encoders, and scalers were fitted strictly on the 80% training split (<code>N = 42,046</code>).
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Section 2: Exploratory Data Analysis -->
+  <section id="eda">
+    <div class="container">
+      <div class="section-header">
+        <div class="section-kicker">02 · Exploratory Data Analysis</div>
+        <h2 class="section-title">Financial Drivers &amp; The Debt-to-Income (DTI) Approval Cliff</h2>
+        <p class="section-desc">
+          Non-parametric Mann–Whitney U tests and chi-square contingency analyses reveal that borrower debt burden (DTI) exhibits the strongest distributional separation between approved and denied applications (<code>|r_rb| = 0.4088</code>, <code>p &lt; 10⁻³⁰⁰</code>).
+        </p>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h3>Approval Rate Across DTI Reporting Tiers</h3>
+          <p class="card-subtitle">
+            Approval holds steady around 94.2%–95.6% below 50% DTI, then drops sharply to 78.23% (50%–60%) and collapses to 13.61% above 60% DTI.
+          </p>
+          <div class="chart-container">
+            <canvas id="dtiCliffChart"></canvas>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Approved vs. Denied Financial Profiles (Table 3.7)</h3>
+          <p class="card-subtitle">
+            Unadjusted median (IQR) and Mann–Whitney rank-biserial effect sizes across the analytical cohort.
+          </p>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Financial Variable</th>
+                  <th class="num">Approved Median</th>
+                  <th class="num">Denied Median</th>
+                  <th class="num">|r_rb| Effect</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr class="highlight-row">
+                  <td>DTI Approximate (%)</td>
+                  <td class="num">40.00 (12.00)</td>
+                  <td class="num">48.00 (26.00)</td>
+                  <td class="num">0.4088</td>
+                </tr>
+                <tr>
+                  <td>Income ($k, imputed)</td>
+                  <td class="num">154 (128)</td>
+                  <td class="num">120 (96)</td>
+                  <td class="num">0.2597</td>
+                </tr>
+                <tr>
+                  <td>Loan Amount ($)</td>
+                  <td class="num">475,000 (320k)</td>
+                  <td class="num">385,000 (360k)</td>
+                  <td class="num">0.2001</td>
+                </tr>
+                <tr>
+                  <td>CLTV, original (%)</td>
+                  <td class="num">80.00 (20.00)</td>
+                  <td class="num">86.17 (20.92)</td>
+                  <td class="num">0.1034</td>
+                </tr>
+                <tr>
+                  <td>CLTV, imputed (%)</td>
+                  <td class="num">80.00 (20.00)</td>
+                  <td class="num">84.83 (20.00)</td>
+                  <td class="num">0.0953</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="callout teal">
+            <strong>Key Correlations:</strong> Loan Amount &amp; Property Value (<code>r = 0.836</code>), Income &amp; Loan Amount (<code>r = 0.557</code>), and Tract Minority % vs. Tract-to-MSA Income % (<code>r = -0.528</code>).
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Section 3: Feature Engineering & Selection (Prakriti's Lead Scope) -->
+  <section id="engineering">
+    <div class="container">
+      <div class="section-header">
+        <div class="section-kicker">03 · Feature Engineering, VIF &amp; Leakage Audit</div>
+        <h2 class="section-title">Transforming Skewed Underwriting Data into a 54-Column Design Matrix</h2>
+        <p class="section-desc">
+          Engineered variance-stabilizing log transforms, 5 disciplined DTI representations from 21 raw categories,
+          reference-coded One-Hot Encoding, VIF multicollinearity diagnostics, and strict target-leakage filtering.
+        </p>
+      </div>
+
+      <div class="grid-3" style="margin-bottom: 24px;">
+        <div class="card">
+          <h3>Skewness Compression <code>log(1 + X)</code></h3>
+          <p class="card-subtitle">Compresses extreme upper tails without removing valid high-value mortgages.</p>
+          <ul style="margin-left: 18px; font-size: 0.9rem;">
+            <li><strong>Income:</strong> +25.10 &rarr; -1.44 (<strong>-94.26%</strong> skew)</li>
+            <li><strong>Property Value:</strong> +5.64 &rarr; +0.42 (<strong>-92.55%</strong> skew)</li>
+            <li><strong>Loan Principal:</strong> +7.10 &rarr; -1.70 (<strong>-76.06%</strong> skew)</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>5 Engineered DTI Features</h3>
+          <p class="card-subtitle">Distills 21 raw HMDA strings (exact %, intervals, Exempt, NA) while preserving status.</p>
+          <div class="tag-list">
+            <span class="tag">dti_numeric</span>
+            <span class="tag">dti_gt_60</span>
+            <span class="tag">dti_50_60</span>
+            <span class="tag">dti_exempt</span>
+            <span class="tag">dti_not_applicable</span>
+          </div>
+          <p style="font-size: 0.84rem; color: var(--text-muted); margin-top: 10px;">
+            Together, these 5 DTI features account for <strong>30.82%</strong> of Random Forest MDI and <strong>43.48%</strong> of Mutual Information.
+          </p>
+        </div>
+        <div class="card">
+          <h3>Target Leakage &amp; Borrowing-Cost Audit</h3>
+          <p class="card-subtitle">Excluded post-decision pricing, borrowing-cost, and outcome-encoding fields (<code>t_obs &lt; t_decision</code>):</p>
+          <div class="tag-list">
+            <span class="tag">interest_rate</span>
+            <span class="tag">rate_spread</span>
+            <span class="tag">total_loan_costs</span>
+            <span class="tag">origination_charges</span>
+            <span class="tag">discount_points</span>
+            <span class="tag">denial_reason_(1-4)</span>
+            <span class="tag">purchaser_type</span>
+            <span class="tag">hoepa_status</span>
+            <span class="tag">lei</span>
+            <span class="tag">initially_payable_to_institution</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h3>VIF Multicollinearity Before &amp; After Log Scaling</h3>
+          <p class="card-subtitle">
+            Log scaling dropped Property Value VIF from 5.30 to 3.56 and Loan Amount VIF from 4.99 to 2.81. Starred (*) census fields were screened for redundancy.
+          </p>
+          <div class="chart-container tall">
+            <canvas id="vifChart"></canvas>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Top 15 Predictors: Random Forest MDI vs. Mutual Information</h3>
+          <p class="card-subtitle">
+            Complementary non-linear feature rankings fitted on the 80% stratified training cohort (<code>N = 42,046</code>).
+          </p>
+          <div class="tabs">
+            <button class="tab-btn active" data-imp-tab="rf">Random Forest MDI</button>
+            <button class="tab-btn" data-imp-tab="mi">Mutual Information</button>
+          </div>
+          <div class="chart-container tall" style="height: 360px;">
+            <canvas id="importanceChart"></canvas>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Section 4: Modeling & Evaluation -->
+  <section id="modeling">
+    <div class="container">
+      <div class="section-header">
+        <div class="section-kicker">04 · Imbalance-Aware Classification &amp; Evaluation</div>
+        <h2 class="section-title">Comparing 6 Model Configurations on the Holdout Test Set (N = 10,512)</h2>
+        <p class="section-desc">
+          Because predicting approval for every application already yields 91.32% accuracy, models were benchmarked on
+          <strong>Macro-F1</strong>, <strong>Denial Precision/Recall/F1</strong>, <strong>ROC-AUC</strong>, and <strong>Denial PR-AUC</strong> (baseline 8.68%).
+        </p>
+      </div>
+
+      <div class="grid-2" style="margin-bottom: 24px;">
+        <div class="card">
+          <h3>Holdout Metrics Explorer</h3>
+          <p class="card-subtitle">Switch views to inspect overall ranking metrics vs. minority denial-detection trade-offs.</p>
+          <div class="tabs">
+            <button class="tab-btn active" data-model-tab="overall">Overall &amp; Ranking (AUC / Macro-F1)</button>
+            <button class="tab-btn" data-model-tab="denial">Minority Denial Class (P / R / F1)</button>
+          </div>
+          <div class="chart-container">
+            <canvas id="modelChart"></canvas>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Logistic Regression Odds Ratios (Table 5.2)</h3>
+          <p class="card-subtitle">
+            Interpretable baseline with HC3 heteroscedasticity-consistent standard errors (continuous predictors standardized).
+          </p>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Predictor</th>
+                  <th class="num">Odds Ratio</th>
+                  <th class="num">95% CI</th>
+                  <th class="num">p-value</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr class="highlight-row">
+                  <td>DTI above 60%</td>
+                  <td class="num">0.4623</td>
+                  <td class="num">[0.4435, 0.4819]</td>
+                  <td class="num">&lt; 0.001</td>
+                </tr>
+                <tr>
+                  <td>DTI 50–60%</td>
+                  <td class="num">0.5846</td>
+                  <td class="num">[0.5554, 0.6153]</td>
+                  <td class="num">&lt; 0.001</td>
+                </tr>
+                <tr>
+                  <td>Income (log)</td>
+                  <td class="num">1.1680</td>
+                  <td class="num">[1.1123, 1.2266]</td>
+                  <td class="num">&lt; 0.001</td>
+                </tr>
+                <tr>
+                  <td>Property value (log)</td>
+                  <td class="num">1.3537</td>
+                  <td class="num">[1.2305, 1.4893]</td>
+                  <td class="num">&lt; 0.001</td>
+                </tr>
+                <tr>
+                  <td>Loan amount (log)</td>
+                  <td class="num">0.8903</td>
+                  <td class="num">[0.7998, 0.9910]</td>
+                  <td class="num">0.0335</td>
+                </tr>
+                <tr>
+                  <td>CLTV</td>
+                  <td class="num">0.9472</td>
+                  <td class="num">[0.8890, 1.0092]</td>
+                  <td class="num">0.0938</td>
+                </tr>
+                <tr>
+                  <td>FHA First Lien (vs Conv.)</td>
+                  <td class="num">2.0810</td>
+                  <td class="num">[1.7108, 2.5314]</td>
+                  <td class="num">&lt; 0.001</td>
+                </tr>
+                <tr>
+                  <td>VA First Lien (vs Conv.)</td>
+                  <td class="num">3.6052</td>
+                  <td class="num">[2.5376, 5.1219]</td>
+                  <td class="num">&lt; 0.001</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Full Holdout Test Benchmark (Table 5.3 · N = 10,512: 9,600 Approved, 912 Denied)</h3>
+        <div class="table-wrap" style="margin-top: 12px;">
+          <table>
+            <thead>
+              <tr>
+                <th>Model Configuration</th>
+                <th class="num">Accuracy</th>
+                <th class="num">Macro-F1</th>
+                <th class="num">Denial Precision</th>
+                <th class="num">Denial Recall</th>
+                <th class="num">Denial F1</th>
+                <th class="num">ROC-AUC</th>
+                <th class="num">Denial PR-AUC</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Logistic Regression (default)</td>
+                <td class="num">93.03%</td>
+                <td class="num">0.6799</td>
+                <td class="num">0.7954</td>
+                <td class="num">0.2643</td>
+                <td class="num">0.3967</td>
+                <td class="num">0.7808</td>
+                <td class="num">0.4575</td>
+              </tr>
+              <tr>
+                <td>Logistic Regression (class-weighted)</td>
+                <td class="num">80.80%</td>
+                <td class="num">0.6206</td>
+                <td class="num">0.2500</td>
+                <td class="num"><strong>0.6064</strong></td>
+                <td class="num">0.3540</td>
+                <td class="num">0.7908</td>
+                <td class="num">0.4446</td>
+              </tr>
+              <tr>
+                <td>Random Forest (default, 150 trees)</td>
+                <td class="num">93.26%</td>
+                <td class="num">0.6899</td>
+                <td class="num"><strong>0.8372</strong></td>
+                <td class="num">0.2763</td>
+                <td class="num">0.4155</td>
+                <td class="num"><strong>0.8170</strong></td>
+                <td class="num">0.5148</td>
+              </tr>
+              <tr>
+                <td>Random Forest (class-weighted)</td>
+                <td class="num">92.06%</td>
+                <td class="num">0.7243</td>
+                <td class="num">0.5527</td>
+                <td class="num">0.4430</td>
+                <td class="num">0.4918</td>
+                <td class="num">0.8151</td>
+                <td class="num">0.5032</td>
+              </tr>
+              <tr>
+                <td>SMOTE + Random Forest</td>
+                <td class="num">93.34%</td>
+                <td class="num">0.7005</td>
+                <td class="num">0.8212</td>
+                <td class="num">0.2971</td>
+                <td class="num">0.4364</td>
+                <td class="num">0.8142</td>
+                <td class="num">0.5112</td>
+              </tr>
+              <tr class="highlight-row">
+                <td>XGBoost (150 est., lr=0.08, depth=6)</td>
+                <td class="num"><strong>93.64%</strong></td>
+                <td class="num"><strong>0.7302</strong></td>
+                <td class="num">0.7956</td>
+                <td class="num">0.3586</td>
+                <td class="num"><strong>0.4943</strong></td>
+                <td class="num">0.8162</td>
+                <td class="num"><strong>0.5287</strong></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Section 5: Subgroup & Sensitivity Audit -->
+  <section id="subgroup">
+    <div class="container">
+      <div class="section-header">
+        <div class="section-kicker">05 · Subgroup Selection-Rate &amp; Sensitivity Audit</div>
+        <h2 class="section-title">Observed Approval vs. Model Selection Rates &amp; Adverse Impact Ratio (AIR)</h2>
+        <p class="section-desc">
+          Descriptive audit on the holdout test set using the default Random Forest classifier. AIR compares each group's
+          model-predicted approval rate to its reference group. These metrics describe model behavior and do not constitute
+          a legal fair-lending determination.
+        </p>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h3>Interactive Subgroup Rate &amp; AIR Explorer (Table 5.4)</h3>
+          <p class="card-subtitle">Hover any bar to inspect the Adverse Impact Ratio (AIR) relative to the reference cohort.</p>
+          <div class="tabs">
+            <button class="tab-btn active" data-sub-tab="race">Derived Race</button>
+            <button class="tab-btn" data-sub-tab="ethnicity">Ethnicity</button>
+            <button class="tab-btn" data-sub-tab="sex">Derived Sex</button>
+            <button class="tab-btn" data-sub-tab="age">Age Cohort</button>
+          </div>
+          <div class="chart-container">
+            <canvas id="subgroupChart"></canvas>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Sensitivity Check: Removing Demographic Predictors (Table 5.5)</h3>
+          <p class="card-subtitle">
+            Comparing the full research Random Forest against a model trained without race, ethnicity, sex, and age predictors.
+          </p>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Model Specification</th>
+                  <th class="num">Accuracy</th>
+                  <th class="num">ROC-AUC</th>
+                  <th class="num">Denial Recall</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Full Random Forest Research Model</td>
+                  <td class="num">93.26%</td>
+                  <td class="num">0.8170</td>
+                  <td class="num">27.63%</td>
+                </tr>
+                <tr class="highlight-row">
+                  <td>RF Excluding Direct Demographic Predictors</td>
+                  <td class="num">93.45%</td>
+                  <td class="num">0.8102</td>
+                  <td class="num">31.47%</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="callout">
+            <strong>Takeaway:</strong> Overall classification performance stayed broadly consistent when direct demographic fields were removed, confirming that financial underwriting variables (especially DTI, income, and collateral attributes) carry the primary predictive signal—while demographic fields remain vital for disparity auditing rather than individual credit decisions.
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Section 6: Reconstructed Reproducible Code -->
+  <section id="code">
+    <div class="container">
+      <div class="section-header">
+        <div class="section-kicker">06 · Reproducible Python Pipeline (Reconstructed from Report Spec)</div>
+        <h2 class="section-title">Modular Implementation Ready for 2024 HMDA Public CSV</h2>
+        <p class="section-desc">
+          Clean Python modules implementing the exact filtering, cleaning, feature engineering, VIF diagnostics, and
+          leakage-free modeling pipeline documented in Chapters 1–5 of the project report.
+        </p>
+      </div>
+
+      <div class="code-tabs-wrap">
+        <div class="code-header">
+          <div class="code-tab-group">
+            <button class="code-tab active" data-code-tab="clean">01_data_cleaning.py</button>
+            <button class="code-tab" data-code-tab="feat">02_feature_engineering.py</button>
+            <button class="code-tab" data-code-tab="model">03_modeling_evaluation.py</button>
+            <button class="code-tab" data-code-tab="audit">04_subgroup_audit.py</button>
+          </div>
+          <span style="font-size: 0.78rem; color: #94a3b8;">Source files located in <code>src/</code></span>
+        </div>
+
+        <pre class="code-body" data-code-panel="clean"><code># src/01_data_cleaning.py — Extraction, Domain Screening &amp; HMDA Missingness Audit
+df = pd.read_csv(raw_path, dtype=str, keep_default_na=False)  # Preserve Blank, NA, Exempt markers
+df = df[
+    (df["state_code"] == "MA") &amp;
+    (df["loan_purpose"] == "1") &amp;
+    (df["applicant_age"].isin(["25-34", "35-44", "45-54"]))
+].drop_duplicates()
+
+# Domain screening rules (19 unique flagged records in 2024 MA extract):
+# 1) income &lt; 0  2) CLTV (loan_to_value_ratio) &gt; 200%  3) loan_term &gt; 600 months
+# Plus conservative FIG quality-review exclusions (Q606 income=250000, Q627 loan=$13.975M)
+df_approval = df[df["action_taken"].isin(["1", "2", "3"])].copy()
+df_approval["approval_binary"] = df_approval["action_taken"].isin(["1", "2"]).astype(int)</code></pre>
+
+        <pre class="code-body" data-code-panel="feat" style="display:none;"><code># src/02_feature_engineering.py — Skewness Log Transforms, DTI Engineering &amp; Leakage Filtering
+LEAKAGE_EXCLUSIONS = [
+    "action_taken", "purchaser_type", "total_loan_costs", "origination_charges",
+    "discount_points", "interest_rate", "rate_spread", "hoepa_status",
+    "prepayment_penalty_term", "intro_rate_period", "initially_payable_to_institution",
+    "lei", "denial_reason-1", "denial_reason-2", "denial_reason-3", "denial_reason-4"
+]
+
+# 5 engineered DTI features from 21 raw HMDA reporting brackets:
+dti_exempt = (df["debt_to_income_ratio"] == "Exempt").astype(int)
+dti_not_applicable = (df["debt_to_income_ratio"] == "Not Applicable").astype(int)
+dti_numeric = map_hmda_dti_to_numeric(df["debt_to_income_ratio"]).fillna(train_dti_median)
+dti_50_60 = ((dti_numeric &gt;= 50) &amp; (dti_numeric &lt;= 60)).astype(int)
+dti_gt_60 = (dti_numeric &gt; 60).astype(int)
+
+# Variance-stabilizing log(1 + X) transforms (reduces Property Value VIF 5.30 -&gt; 3.56, Loan 4.99 -&gt; 2.81)
+for col in ["income_imputed", "loan_amount_num", "property_value_imputed"]:
+    X[col.replace("_imputed", "").replace("_num", "") + "_log"] = np.log1p(X[col])</code></pre>
+
+        <pre class="code-body" data-code-panel="model" style="display:none;"><code># src/03_modeling_evaluation.py — Stratified 80:20 Split &amp; 6 Classifier Configurations
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, test_size=0.20, stratify=y, random_state=42
+)
+
+# 1. Logistic Regression (default &amp; class_weight="balanced", standardized numericals)
+# 2. Random Forest (n_estimators=150, max_depth=14, min_samples_split=10, min_samples_leaf=4)
+# 3. SMOTE + Random Forest (SMOTE applied strictly on training fold)
+# 4. XGBoost (n_estimators=150, learning_rate=0.08, max_depth=6, subsample=0.85, colsample_bytree=0.85)
+# Evaluated via Accuracy, Macro-F1, Denial P/R/F1, ROC-AUC, and Denial PR-AUC</code></pre>
+
+        <pre class="code-body" data-code-panel="audit" style="display:none;"><code># src/04_subgroup_audit.py — Adverse Impact Ratio (AIR) &amp; Demographic Sensitivity Check
+def compute_air(df_eval, group_col, ref_group, pred_col="y_pred"):
+    rates = df_eval.groupby(group_col).agg(
+        n=(pred_col, "size"),
+        observed_approval=("y_true", "mean"),
+        model_selection=(pred_col, "mean")
+    )
+    ref_rate = rates.loc[ref_group, "model_selection"]
+    rates["AIR"] = rates["model_selection"] / ref_rate
+    return rates[rates["n"] &gt;= 10]  # Minimum subgroup-size rule</code></pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- Section 7: Resume Highlights & Team -->
+  <section id="resume">
+    <div class="container">
+      <div class="section-header">
+        <div class="section-kicker">07 · Resume Ready Summary</div>
+        <h2 class="section-title">Resume Project Bullets — Prakriti Pandey</h2>
+        <p class="section-desc">
+          Tailored resume bullet points highlighting your end-to-end ownership of feature selection, VIF diagnostics, XGBoost modeling, imbalance handling, and subgroup fairness auditing.
+        </p>
+      </div>
+
+      <div class="resume-card" style="margin-bottom: 36px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
+          <div>
+            <h3 style="margin-bottom: 2px;">Classification of Mortgage Approval Outcomes (2024 HMDA Analysis)</h3>
+            <span style="font-size: 0.85rem; color: var(--text-light);">Python · Pandas · Scikit-learn · XGBoost · Statsmodels · Imbalanced-Learn</span>
+          </div>
+          <button id="copyResumeBtn" class="btn btn-primary" type="button">Copy Resume Bullets</button>
+        </div>
+        <ul id="resumeBullets" class="resume-bullets">
+          <li>Analyzed <strong>52,558</strong> 2024 FFIEC HMDA Massachusetts home-purchase mortgage applications (10.53:1 approval-to-denial imbalance), designing an auditable cleaning and regulatory missingness pipeline separating <code>Blank</code>, <code>NA</code>, and EGRRCPA §104(a) <code>Exempt</code> markers.</li>
+          <li>Engineered a leakage-free <strong>54-feature matrix</strong> from 23 logical underwriting dimensions using <code>log(1+X)</code> skewness reduction (up to 94.3%), 5 custom DTI risk indicators capturing the &gt;60% DTI approval cliff (13.61% approval), reference-coded One-Hot Encoding, and VIF multicollinearity screening.</li>
+          <li>Identified top underwriting drivers via Random Forest Gini importance and Mutual Information (DTI features contributing <strong>30.82%</strong> MDI and <strong>43.48%</strong> MI) while auditing and excluding post-decision borrowing-cost fields (<code>interest_rate</code>, <code>total_loan_costs</code>, <code>rate_spread</code>) to prevent target leakage.</li>
+          <li>Benchmarked Logistic Regression, Random Forest (default, class-weighted, SMOTE), and <strong>XGBoost</strong> on a stratified 80:20 holdout split, achieving <strong>93.64% accuracy</strong>, <strong>0.7302 Macro-F1</strong>, and <strong>0.5287 Denial PR-AUC</strong> (vs. 8.68% baseline), alongside <strong>0.8170 ROC-AUC</strong> with Random Forest.</li>
+          <li>Conducted Adverse Impact Ratio (AIR) subgroup selection-rate audits and demographic ablation sensitivity testing across race, ethnicity, sex, and age cohorts.</li>
+        </ul>
+      </div>
+
+      <div id="team">
+        <h3 style="margin-bottom: 16px; font-size: 1.25rem;">Group B14 Contributors · Dhirubhai Ambani University (DA-IICT)</h3>
+        <div class="grid-2">
+          <div class="card team-card me">
+            <h3>Prakriti Pandey <span class="badge badge-red">202401164 · B.Tech ICT</span></h3>
+            <div class="team-role">Feature Selection, XGBoost Modeling &amp; Subgroup Audit</div>
+            <p style="font-size: 0.9rem; color: var(--text-muted);">
+              Led VIF multicollinearity diagnostics, Random Forest MDI &amp; Mutual Information feature ranking, final 23&rarr;54 feature matrix preparation, XGBoost implementation, class-imbalance experiments, model comparison, and subgroup AIR approval analysis.
+            </p>
+          </div>
+          <div class="card team-card">
+            <h3>Vignes Vinod <span class="badge badge-slate">202403049 · B.Tech MnC</span></h3>
+            <div class="team-role">Multivariate EDA, Target Leakage &amp; Baseline Models</div>
+            <p style="font-size: 0.9rem; color: var(--text-muted);">
+              Multivariate EDA, demographic &amp; financial comparisons, correlation analysis, categorical encoding, target leakage screening, Logistic Regression &amp; Random Forest implementation, and classification evaluation.
+            </p>
+          </div>
+          <div class="card team-card">
+            <h3>Patel Rashi Kamaleshkumar <span class="badge badge-slate">202401154 · B.Tech ICT</span></h3>
+            <div class="team-role">Missingness Taxonomy, Imputation &amp; DTI Engineering</div>
+            <p style="font-size: 0.9rem; color: var(--text-muted);">
+              Dataset selection, HMDA missing-value &amp; reporting-category analysis, median imputation &amp; verification, property &amp; outcome analysis, log transformations, and DTI feature engineering.
+            </p>
+          </div>
+          <div class="card team-card">
+            <h3>Patel Vishwa Dilipbhai <span class="badge badge-slate">202401451 · B.Tech ICT</span></h3>
+            <div class="team-role">Data Extraction, Cleaning &amp; Univariate EDA</div>
+            <p style="font-size: 0.9rem; color: var(--text-muted);">
+              Dataset finding &amp; HMDA extraction, duplicate removal, domain &amp; statistical outlier screening, univariate EDA of applicant demographics and loan attributes, visualization, and documentation.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <div class="container footer-inner">
+      <div>
+        <strong>Classification of Mortgage Approval Outcomes</strong> · IT 462 Exploratory Data Analysis (Autumn 2026)<br />
+        Data Source: <a href="https://ffiec.cfpb.gov/data-publication/2024" target="_blank" rel="noopener">FFIEC &amp; CFPB 2024 HMDA Data Publication</a> · Guided by Dr. Gopinath Panda, DA-IICT.
+      </div>
+      <div>
+        <a href="#top">Back to top &uarr;</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>
