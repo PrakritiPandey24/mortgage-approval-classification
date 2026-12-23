@@ -36,7 +36,7 @@ An end-to-end exploratory data analysis (EDA), regulatory missingness audit, fea
 
 ## Model Performance (Holdout `N = 10,512`)
 
-Evaluated on an 80:20 stratified split (`42,046` train / `10,512` test) with all imputers, reference-coded One-Hot Encoders, scalers, and SMOTE fitted strictly on training data.
+Evaluated on an 80:20 stratified split (`42,046` train / `10,512` test) with all imputers, reference-coded One-Hot Encoders, scalers, strictly on training data.
 
 | Model Configuration | Accuracy | Macro-F1 | Denial Precision | Denial Recall | Denial F1 | ROC-AUC | Denial PR-AUC |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
